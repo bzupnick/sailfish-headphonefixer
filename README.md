@@ -37,28 +37,47 @@ and a log, and has a "Fix now" action.
 
 ## Install
 
-1. On the phone, open **Settings → Untrusted software** and enable
-   *Allow untrusted software*.
-2. Download the RPM from the
-   [latest release](https://github.com/bzupnick/sailfish-headphonefixer/releases/latest)
-   in the Sailfish browser, then tap it in the downloads list, or copy it to
-   the phone and open it from the file manager. Confirm the install dialog.
-3. Open **Headphone Fixer** from the launcher, switch on *Watcher running*
-   and *Start at boot*.
-4. Turn *Allow untrusted software* back off.
+The phone needs no browser and no developer mode. You need the RPM file from
+the [latest release](https://github.com/bzupnick/sailfish-headphonefixer/releases/latest)
+on a computer, and a way to get it onto the phone.
 
-Updating is the same: download the newer RPM and open it.
+**1. Allow the install.** On the phone, open *Settings → Untrusted software*
+and enable *Allow untrusted software*. Turn it off again when you are done.
 
-To remove it, long-press the icon in the launcher and choose uninstall, or
-run `pkcon remove headphonefixer` as root.
+**2. Copy the RPM to the phone.** Any of these:
+
+* *USB*: connect the phone, choose *File transfer (MTP)* on the phone, and
+  copy the RPM into the phone's `Downloads` folder. Windows and Linux show
+  the phone as a drive; macOS needs an MTP client such as Android File
+  Transfer or OpenMTP.
+* *Bluetooth*: pair the phone with the computer and send the RPM as a file.
+  The phone asks to accept it and puts it in `Downloads`.
+* *ssh/scp*, if developer mode is on:
+  `scp headphonefixer-<ver>-1.noarch.rpm defaultuser@<phone-ip>:Downloads/`
+
+**3. Install it.** On the phone, open *Settings → Storage*, tap the phone's
+user data, browse to `Downloads`, and tap the RPM. Confirm the install
+dialog. A file received over Bluetooth can also be opened from
+*Settings → Transfers*.
+
+If you prefer the terminal app (Fingerterm), this does the same:
+
+    devel-su pkcon install-local -y ~/Downloads/headphonefixer-*.noarch.rpm
+
+**4. Switch it on.** Open *Headphone Fixer* from the launcher and enable
+*Watcher running* and *Start at boot*.
+
+Updating is the same: copy the newer RPM over and open it. To remove the app,
+long-press its icon in the launcher and choose uninstall, or run
+`pkcon remove headphonefixer` as root.
 
 ## Build from source
 
     ./build.sh          # Sailfish Platform SDK via Docker
     ./build.sh local    # rpmbuild from Homebrew
 
-The result is `build/RPMS/noarch/headphonefixer-<ver>-1.noarch.rpm`. Install
-it as above, or over ssh as root with `pkcon install-local -y <file>`.
+The result is `build/RPMS/noarch/headphonefixer-<ver>-1.noarch.rpm`; install
+it as above.
 
 Runtime files it creates: `~/.local/share/headphonefixer/` (status + log) and the
 systemd enable symlink under `~/.config/systemd/user/` when "Start at boot" is on.
