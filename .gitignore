@@ -1,0 +1,3 @@
+build/
+*.rpm
+.DS_Store

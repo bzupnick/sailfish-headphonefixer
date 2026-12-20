@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Headphone Fixer
+Comment=Keeps Bluetooth headphones playing music instead of the speaker
+Icon=headphonefixer
+Exec=sailfish-qml headphonefixer
+Categories=Utility;
+X-Nemo-Application-Type=silica-qt5
+
+[X-Sailjail]
+Sandboxing=Disabled

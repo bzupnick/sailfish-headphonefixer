@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 172" width="172" height="172">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b6cb0"/>
+      <stop offset="1" stop-color="#1a365d"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="160" height="160" rx="34" fill="url(#g)"/>
+  <!-- headphones -->
+  <path d="M46 104 V86 a40 40 0 0 1 80 0 v18" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <rect x="36" y="98" width="22" height="36" rx="8" fill="#ffffff"/>
+  <rect x="114" y="98" width="22" height="36" rx="8" fill="#ffffff"/>
+  <!-- check mark -->
+  <path d="M70 118 l12 12 l22 -26" fill="none" stroke="#48bb78" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

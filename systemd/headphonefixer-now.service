@@ -1,0 +1,6 @@
+[Unit]
+Description=Headphone Fixer: single repair pass
+
+[Service]
+Type=oneshot
+ExecStart=/usr/share/headphonefixer/bin/headphonefixer-watcher.sh --once
