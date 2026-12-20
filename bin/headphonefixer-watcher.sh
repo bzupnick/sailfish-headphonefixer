@@ -31,15 +31,19 @@ setting() {
 }
 
 # Keep the CPU awake while we work: Sailfish suspends the device when the
-# screen is off, which freezes every sleep in user space. mce grants a
-# keepalive for a period (60 s on this phone); we release it when done.
+# screen is off, which freezes every sleep in user space. mce drops a CPU
+# keepalive as soon as the requesting D-Bus connection closes, so a one-shot
+# dbus-send cannot hold one; the small compiled helper stays connected for
+# up to 60 s and is stopped when the check is done.
+KEEPALIVE="$(dirname "$0")/headphonefixer-keepalive"
+ka_pid=""
 keepalive_start() {
-    dbus-send --system --print-reply --reply-timeout=3000 --dest=com.nokia.mce \
-        /com/nokia/mce/request com.nokia.mce.request.req_cpu_keepalive_start string:headphonefixer >/dev/null 2>&1
+    [ -x "$KEEPALIVE" ] || return 0
+    "$KEEPALIVE" 60 >/dev/null 2>&1 &
+    ka_pid=$!
 }
 keepalive_stop() {
-    dbus-send --system --print-reply --reply-timeout=3000 --dest=com.nokia.mce \
-        /com/nokia/mce/request com.nokia.mce.request.req_cpu_keepalive_stop string:headphonefixer >/dev/null 2>&1
+    [ -n "$ka_pid" ] && { kill "$ka_pid" 2>/dev/null; wait "$ka_pid" 2>/dev/null; ka_pid=""; }
 }
 
 # system notification banner (off when the app's Notifications switch is off)

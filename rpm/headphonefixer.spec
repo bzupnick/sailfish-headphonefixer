@@ -1,11 +1,11 @@
 Name:       headphonefixer
 Summary:    Keeps Bluetooth headphones playing music, not the speaker
-Version:    0.5.0
+Version:    0.6.0
 Release:    1
 License:    MIT
 URL:        https://github.com/bzupnick/sailfish-headphonefixer
 Source0:    %{name}-%{version}.tar.gz
-BuildArch:  noarch
+BuildRequires: pkgconfig(dbus-1)
 Obsoletes:  a2dpfix < 1.0
 Requires:   sailfishsilica-qt5 >= 0.10.9
 Requires:   libsailfishapp
@@ -28,6 +28,7 @@ small Silica app to switch it on and off and see what it did.
 %setup -q
 
 %build
+gcc -O2 -Wall -o headphonefixer-keepalive src/headphonefixer-keepalive.c $(pkg-config --cflags --libs dbus-1)
 
 %install
 rm -rf %{buildroot}
@@ -36,6 +37,7 @@ install -d %{buildroot}%{_datadir}/%{name}/qml/pages
 install -d %{buildroot}%{_datadir}/applications
 install -d %{buildroot}%{_userunitdir}
 install -m 755 bin/headphonefixer-watcher.sh %{buildroot}%{_datadir}/%{name}/bin/
+install -m 755 headphonefixer-keepalive %{buildroot}%{_datadir}/%{name}/bin/
 install -m 644 qml/headphonefixer.qml %{buildroot}%{_datadir}/%{name}/qml/
 install -m 644 qml/pages/*.qml %{buildroot}%{_datadir}/%{name}/qml/pages/
 install -m 644 headphonefixer.desktop %{buildroot}%{_datadir}/applications/
