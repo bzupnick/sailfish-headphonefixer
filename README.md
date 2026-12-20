@@ -35,18 +35,30 @@ and a log, and has a "Fix now" action.
 * No root at runtime. The RPM only places files; everything else runs as the
   logged-in user.
 
-## Build
+## Install
+
+1. On the phone, open **Settings → Untrusted software** and enable
+   *Allow untrusted software*.
+2. Download the RPM from the
+   [latest release](https://github.com/bzupnick/sailfish-headphonefixer/releases/latest)
+   in the Sailfish browser, then tap it in the downloads list, or copy it to
+   the phone and open it from the file manager. Confirm the install dialog.
+3. Open **Headphone Fixer** from the launcher, switch on *Watcher running*
+   and *Start at boot*.
+4. Turn *Allow untrusted software* back off.
+
+Updating is the same: download the newer RPM and open it.
+
+To remove it, long-press the icon in the launcher and choose uninstall, or
+run `pkcon remove headphonefixer` as root.
+
+## Build from source
 
     ./build.sh          # Sailfish Platform SDK via Docker
     ./build.sh local    # rpmbuild from Homebrew
 
-## Install (on the phone, as root)
-
-    pkcon install-local -y headphonefixer-<ver>.noarch.rpm   # replaces the old a2dpfix package
-
-## Remove
-
-    pkcon remove -y headphonefixer
+The result is `build/RPMS/noarch/headphonefixer-<ver>-1.noarch.rpm`. Install
+it as above, or over ssh as root with `pkcon install-local -y <file>`.
 
 Runtime files it creates: `~/.local/share/headphonefixer/` (status + log) and the
 systemd enable symlink under `~/.config/systemd/user/` when "Start at boot" is on.
