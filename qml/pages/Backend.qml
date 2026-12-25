@@ -24,6 +24,7 @@ QtObject {
     property string handsfree: "-"
     property string mode: "auto"
     property string speaker: "-"
+    property string rootfix: "missing"
     property int updated: 0
     property string logText: ""
 
@@ -114,6 +115,7 @@ QtObject {
                 else if (k === "handsfree") handsfree = v
                 else if (k === "mode") mode = v
                 else if (k === "speaker") speaker = v
+                else if (k === "rootfix") rootfix = v
                 else if (k === "updated") updated = parseInt(v) || 0
             }
         })

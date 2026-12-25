@@ -10,6 +10,7 @@ Page {
     ConfigurationValue { id: modeSetting;    key: "/apps/headphonefixer/mode";    defaultValue: "auto" }
     ConfigurationValue { id: profileSetting; key: "/apps/headphonefixer/profile"; defaultValue: "a2dp_sink" }
     ConfigurationValue { id: notifySetting;  key: "/apps/headphonefixer/notify";  defaultValue: true }
+    ConfigurationValue { id: autofixSetting; key: "/apps/headphonefixer/autofix"; defaultValue: true }
 
     // selector index <-> settings
     function selectorIndex() {
@@ -58,6 +59,25 @@ Page {
         case "a2dp_source": return qsTr("Audio into phone")
         case "off": return qsTr("Off")
         default: return p
+        }
+    }
+
+    function speakerText() {
+        if (!backend.running) return qsTr("Not watched (watcher stopped)")
+        switch (backend.speaker) {
+        case "ok":      return qsTr("Speaker output OK")
+        case "fixing":  return qsTr("Speaker output missing, fixing…")
+        case "missing": return qsTr("Speaker output MISSING, reboot needed")
+        default:        return qsTr("Speaker not judged (card in call mode)")
+        }
+    }
+    function speakerColor() {
+        if (!backend.running) return Theme.secondaryColor
+        switch (backend.speaker) {
+        case "ok": return "#48bb78"
+        case "fixing": return Theme.highlightColor
+        case "missing": return "#e53e3e"
+        default: return Theme.secondaryColor
         }
     }
 
@@ -142,18 +162,6 @@ Page {
             SectionHeader { text: qsTr("Status") }
 
             Label {
-                visible: backend.running && backend.speaker === "missing"
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x
-                wrapMode: Text.Wrap
-                color: "#e53e3e"
-                font.pixelSize: Theme.fontSizeMedium
-                text: qsTr("Phone speaker output is missing. The Android audio HAL refused to reopen it, " +
-                           "so ringtones and notification sounds are silent even though the volume " +
-                           "settings look fine. Reboot the phone to get it back.")
-            }
-
-            Label {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
                 wrapMode: Text.Wrap
@@ -169,12 +177,42 @@ Page {
             DetailItem { label: qsTr("Capture link"); value: backend.capture }
             DetailItem { label: qsTr("Call link"); value: backend.handsfree }
             DetailItem { label: qsTr("Repair attempts"); value: backend.attempts }
-            DetailItem {
-                label: qsTr("Phone speaker")
-                value: backend.speaker === "ok" ? qsTr("OK")
-                     : backend.speaker === "missing" ? qsTr("Missing, reboot needed")
-                     : qsTr("Not checked")
+
+            // Phone speaker watchdog
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                text: speakerText()
+                color: speakerColor()
+                font.pixelSize: Theme.fontSizeLarge
             }
+
+            Label {
+                visible: backend.running && backend.speaker === "missing"
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: Theme.secondaryHighlightColor
+                font.pixelSize: Theme.fontSizeSmall
+                text: qsTr("The Android audio HAL refused to reopen the speaker after PulseAudio restarted, " +
+                           "so ringtones and notification sounds are silent even though the volume " +
+                           "settings look fine. Reboot the phone to get it back.")
+            }
+
+            TextSwitch {
+                text: qsTr("Fix automatically")
+                description: backend.rootfix === "available"
+                    ? qsTr("When the speaker output disappears, restart the Android audio service through the root helper (never during a call, at most once per 5 minutes)")
+                    : qsTr("Root helper not active; reinstall the package to enable it")
+                checked: autofixSetting.value !== false && autofixSetting.value !== "false"
+                automaticCheck: false
+                enabled: backend.rootfix === "available"
+                onClicked: autofixSetting.value = !checked
+            }
+
+            DetailItem { label: qsTr("Phone speaker"); value: backend.speaker === "ok" ? qsTr("OK") : backend.speaker === "fixing" ? qsTr("Fixing") : backend.speaker === "missing" ? qsTr("Missing") : qsTr("Not judged") }
+            DetailItem { label: qsTr("Root helper"); value: backend.rootfix === "available" ? qsTr("Active") : qsTr("Not active") }
 
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -208,7 +246,8 @@ Page {
                            "The watcher detects that, reconnects A2DP from the phone side and selects the " +
                            "playback profile. It never acts during a call and never touches call audio. " +
                            "It also watches the phone's own speaker output, which can vanish after a " +
-                           "PulseAudio crash, and warns you when a reboot is the only way back.")
+                           "PulseAudio crash. With the root helper it restarts the Android audio service " +
+                           "to get it back; otherwise it warns you that a reboot is the only way.")
             }
 
             Item { width: 1; height: Theme.paddingLarge }

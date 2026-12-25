@@ -12,8 +12,10 @@
 # Android audio HAL can refuse to reopen the output stream, so the Android
 # card comes back with inputs only and every ringtone and notification sound
 # goes to the null sink while the volume settings look fine.  The watcher
-# tries a card reset and otherwise says loudly (vibration + banner) that the
-# phone needs a reboot.
+# tries a card reset, then (if the root helper from this package is enabled
+# and the app's "Fix automatically" switch is on) asks it to restart the audio
+# HAL and restarts PulseAudio, and otherwise says loudly (vibration + banner)
+# that the phone needs a reboot.
 #
 # Usage: headphonefixer-watcher.sh          run forever (systemd user service); reacts to
 #                                    PulseAudio events, with a slow heartbeat
@@ -96,6 +98,7 @@ status() {
         echo "mode=${mode:-auto}"
         echo "wanted=${wanted:-}"
         echo "speaker=${speaker:--}"
+        echo "rootfix=${rootfix:-missing}"
     } > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
 }
 
@@ -148,11 +151,52 @@ card_field() {     # $1 = card block, $2 = profile name -> "yes"/"no"/""
 attempts=0
 last_card=""
 last_state=""
-speaker=-            # ok|missing|- (not judged: no Android card, or it is in a call mode)
+speaker=-            # ok|fixing|missing|- (not judged: no Android card, or it is in a call mode)
 speaker_state=""     # last judged value, for one notification per episode
+rootfix=missing      # available when the root helper's path unit is active
+RUN=/run/headphonefixer
 
 have_droid_sink() {
     pactl list sinks short 2>/dev/null | grep -q "module-droid-card"
+}
+
+rootfix_check() {
+    if [ "$(systemctl is-active headphonefixer-root.path 2>/dev/null)" = "active" ] && [ -w "$RUN" ]; then
+        rootfix=available
+    else
+        rootfix=missing
+    fi
+}
+
+# Ask the root helper to restart the Android audio HAL, then restart our
+# PulseAudio so it reopens the speaker.  Returns 0 when the sink is back.
+root_fix_speaker() {
+    token="$$-$(date +%s)"
+    rm -f "$RUN/result" 2>/dev/null
+    echo "restart-audio-hal $token" > "$RUN/request" || { log "cannot write $RUN/request"; return 1; }
+    log "asked the root helper to restart the audio HAL"
+    i=0; res=""
+    while [ $i -lt 30 ]; do
+        sleep 1; i=$((i+1))
+        if [ -f "$RUN/result" ]; then
+            res=$(head -n1 "$RUN/result" 2>/dev/null)
+            case "$res" in "$token "*) break ;; esac
+            res=""
+        fi
+    done
+    case "$res" in
+        "$token ok"*)  log "root helper: ${res#"$token" }" ;;
+        "")            log "root helper did not answer within 30s"; return 1 ;;
+        *)             log "root helper: ${res#"$token" }"; return 1 ;;
+    esac
+    log "restarting PulseAudio to reopen the speaker output"
+    systemctl --user restart pulseaudio 2>/dev/null
+    i=0
+    while [ $i -lt 15 ]; do
+        sleep 1; i=$((i+1))
+        have_droid_sink && return 0
+    done
+    return 1
 }
 
 # Phone speaker watchdog. $cards must already hold `pactl list cards`.
@@ -176,6 +220,7 @@ speaker_check() {
     [ "$speaker_state" = "missing" ] && return
     in_call && return
     held=0; [ -z "$ka_pid" ] && { keepalive_start; held=1; }
+    speaker=fixing; status "${last_state:-idle}" none - - - 0
     log "phone speaker output missing: Android card $dcard is on profile default but has no sink; resetting the card"
     pactl set-card-profile "$dcard" off >/dev/null 2>&1; sleep 2
     pactl set-card-profile "$dcard" default >/dev/null 2>&1; sleep 3
@@ -183,9 +228,18 @@ speaker_check() {
         speaker=ok; speaker_state=ok
         log "card reset brought the speaker output back"
         notify "Phone speaker output was missing and has been restored"
+    elif [ "$rootfix" = "available" ] && [ "$(setting autofix)" != "false" ] && root_fix_speaker; then
+        speaker=ok; speaker_state=ok
+        log "speaker output is back after the audio HAL restart"
+        buzz
+        notify "Phone speaker output was lost; restarted the audio service and got it back"
     else
-        speaker_state=missing
-        log "card reset did not help; the audio HAL refuses to open the output stream (see journal: droid-util.c Failed to open output stream). Reboot needed."
+        speaker=missing; speaker_state=missing
+        if [ "$rootfix" = "available" ] && [ "$(setting autofix)" != "false" ]; then
+            log "audio HAL restart did not bring the speaker back. Reboot needed."
+        else
+            log "card reset did not help; the audio HAL refuses to open the output stream (see journal: droid-util.c Failed to open output stream). Reboot needed, or enable the automatic fix in the app."
+        fi
         buzz
         notify "Phone speaker output is gone: ringtones and notification sounds are silent until you reboot"
     fi
@@ -196,6 +250,7 @@ check() {
 
     mode=$(setting mode); [ "$mode" = "manual" ] || mode=auto
     wanted=$(setting profile); handsfree=-
+    rootfix_check
     cards=$(pactl list cards 2>/dev/null) || { speaker=-; status idle none - - - 0; [ "$ONCE" = 1 ] && exit 0; return; }
     speaker_check
     card=$(echo "$cards" | grep -oE "Name: bluez_card\.[0-9A-F_]+" | head -1 | cut -d' ' -f2)

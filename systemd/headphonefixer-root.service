@@ -1,0 +1,6 @@
+[Unit]
+Description=Headphone Fixer: root helper (restart the Android audio HAL on request)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/share/headphonefixer/bin/headphonefixer-root.sh

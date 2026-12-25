@@ -21,6 +21,7 @@ CoverBackground {
             font.pixelSize: Theme.fontSizeSmall
             text: !backend.running ? qsTr("stopped")
                  : backend.speaker === "missing" ? qsTr("no speaker!")
+                 : backend.speaker === "fixing" ? qsTr("fixing speaker")
                  : backend.state === "ok" ? qsTr("music OK")
                  : backend.state === "idle" ? qsTr("no headset")
                  : backend.state

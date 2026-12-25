@@ -38,11 +38,16 @@ and a log, and has a "Fix now" action.
   stream: -22` in the journal); PulseAudio then comes back with inputs only,
   every ringtone and notification sound goes to the null sink, and the volume
   settings look perfectly normal. The watcher resets the Android card once
-  and, if that does not help, vibrates and posts a banner saying the phone
-  needs a reboot. The app shows the same warning. Nothing short of restarting
-  the HAL (root) or rebooting clears that state.
-* No root at runtime. The RPM only places files; everything else runs as the
-  logged-in user.
+  and, if that does not help, asks the root helper (below) to restart the
+  audio HAL and restarts PulseAudio. If that is disabled or fails it vibrates
+  and posts a banner saying the phone needs a reboot. The app shows the
+  speaker state under Status, with a "Fix automatically" switch.
+* **Root helper** (`bin/headphonefixer-root.sh`): the only part that runs as
+  root. A systemd path unit watches `/run/headphonefixer/request`; the user
+  watcher writes one line there and the helper accepts exactly one command,
+  `restart-audio-hal`, which kills the vendor audio HAL process so that
+  droid-hal-init respawns it (audioserver restarts with it). It refuses during
+  a call and runs at most once per 5 minutes. Everything else stays user level.
 
 ## Install
 
