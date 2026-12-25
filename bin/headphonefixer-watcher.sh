@@ -8,6 +8,13 @@
 # drops the backwards session, reconnects A2DP from the phone side and selects
 # the playback profile.  It runs as the normal user and needs no root.
 #
+# It also watches the phone's own speaker output: after a PulseAudio crash the
+# Android audio HAL can refuse to reopen the output stream, so the Android
+# card comes back with inputs only and every ringtone and notification sound
+# goes to the null sink while the volume settings look fine.  The watcher
+# tries a card reset and otherwise says loudly (vibration + banner) that the
+# phone needs a reboot.
+#
 # Usage: headphonefixer-watcher.sh          run forever (systemd user service); reacts to
 #                                    PulseAudio events, with a slow heartbeat
 #        headphonefixer-watcher.sh --once   single repair pass, then exit
@@ -39,6 +46,7 @@ KEEPALIVE="$(dirname "$0")/headphonefixer-keepalive"
 ka_pid=""
 keepalive_start() {
     [ -x "$KEEPALIVE" ] || return 0
+    [ -n "$ka_pid" ] && return 0
     "$KEEPALIVE" 60 >/dev/null 2>&1 &
     ka_pid=$!
 }
@@ -55,6 +63,14 @@ notify() {
         "Headphone Fixer" 0 "icon-m-bluetooth" "Headphone Fixer" "$*" "[]" \
         "{\"x-nemo-preview-summary\": <\"Headphone Fixer\">, \"x-nemo-preview-body\": <\"$*\">, \"urgency\": <byte 1>}" \
         -1 >/dev/null 2>&1
+}
+
+# vibration through the feedback daemon; works even when no audio sink exists
+buzz() {
+    gdbus call --system --dest com.nokia.NonGraphicFeedback1.Backend \
+        --object-path /com/nokia/NonGraphicFeedback1 \
+        --method com.nokia.NonGraphicFeedback1.Play "vibra" \
+        "{\"media.vibra\": <true>, \"media.audio\": <false>}" >/dev/null 2>&1
 }
 
 log() {
@@ -79,6 +95,7 @@ status() {
         echo "handsfree=${handsfree:--}"
         echo "mode=${mode:-auto}"
         echo "wanted=${wanted:-}"
+        echo "speaker=${speaker:--}"
     } > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
 }
 
@@ -131,12 +148,56 @@ card_field() {     # $1 = card block, $2 = profile name -> "yes"/"no"/""
 attempts=0
 last_card=""
 last_state=""
+speaker=-            # ok|missing|- (not judged: no Android card, or it is in a call mode)
+speaker_state=""     # last judged value, for one notification per episode
+
+have_droid_sink() {
+    pactl list sinks short 2>/dev/null | grep -q "module-droid-card"
+}
+
+# Phone speaker watchdog. $cards must already hold `pactl list cards`.
+speaker_check() {
+    dcard=$(echo "$cards" | grep -oE "Name: droid_card\.[A-Za-z0-9_]+" | head -1 | cut -d' ' -f2)
+    [ -z "$dcard" ] && { speaker=-; return; }
+    dblock=$(echo "$cards" | awk -v c="$dcard" '$0 ~ "Name: "c {f=1} f')
+    dactive=$(echo "$dblock" | grep -m1 "Active Profile:" | awk '{print $3}')
+    # call/ringtone modes have no sinks by design; only judge the normal profile
+    [ "$dactive" = "default" ] || { speaker=-; return; }
+    if have_droid_sink; then
+        speaker=ok
+        if [ "$speaker_state" = "missing" ]; then
+            log "phone speaker output is back"
+            notify "Phone speaker output is back"
+        fi
+        speaker_state=ok
+        return
+    fi
+    speaker=missing
+    [ "$speaker_state" = "missing" ] && return
+    in_call && return
+    held=0; [ -z "$ka_pid" ] && { keepalive_start; held=1; }
+    log "phone speaker output missing: Android card $dcard is on profile default but has no sink; resetting the card"
+    pactl set-card-profile "$dcard" off >/dev/null 2>&1; sleep 2
+    pactl set-card-profile "$dcard" default >/dev/null 2>&1; sleep 3
+    if have_droid_sink; then
+        speaker=ok; speaker_state=ok
+        log "card reset brought the speaker output back"
+        notify "Phone speaker output was missing and has been restored"
+    else
+        speaker_state=missing
+        log "card reset did not help; the audio HAL refuses to open the output stream (see journal: droid-util.c Failed to open output stream). Reboot needed."
+        buzz
+        notify "Phone speaker output is gone: ringtones and notification sounds are silent until you reboot"
+    fi
+    [ "$held" = 1 ] && keepalive_stop
+}
 
 check() {
 
     mode=$(setting mode); [ "$mode" = "manual" ] || mode=auto
     wanted=$(setting profile); handsfree=-
-    cards=$(pactl list cards 2>/dev/null) || { status idle none - - - 0; [ "$ONCE" = 1 ] && exit 0; return; }
+    cards=$(pactl list cards 2>/dev/null) || { speaker=-; status idle none - - - 0; [ "$ONCE" = 1 ] && exit 0; return; }
+    speaker_check
     card=$(echo "$cards" | grep -oE "Name: bluez_card\.[0-9A-F_]+" | head -1 | cut -d' ' -f2)
     if [ -z "$card" ]; then
         attempts=0

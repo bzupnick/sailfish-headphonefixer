@@ -1,6 +1,6 @@
 Name:       headphonefixer
 Summary:    Keeps Bluetooth headphones playing music, not the speaker
-Version:    0.6.0
+Version:    0.7.0
 Release:    1
 License:    MIT
 URL:        https://github.com/bzupnick/sailfish-headphonefixer
@@ -22,7 +22,10 @@ A2DP setup themselves and configure the phone's receive endpoint, so the
 phone never gets a music output and audio plays from the speaker. This
 package ships a user-level watcher that detects the backwards link,
 reconnects A2DP from the phone side and selects the playback profile, plus a
-small Silica app to switch it on and off and see what it did.
+small Silica app to switch it on and off and see what it did. The watcher
+also notices when the phone's own speaker output disappears (the Android
+audio HAL refusing to reopen it after a PulseAudio crash) and warns that a
+reboot is needed.
 
 %prep
 %setup -q

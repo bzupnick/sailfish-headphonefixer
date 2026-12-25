@@ -32,6 +32,15 @@ and a log, and has a "Fix now" action.
   enables it at boot, shows status and a log, posts a "Fix now" one-shot, and
   lets you pin the headset to Music, Call, Audio into phone, or Off instead
   of automatic repair.
+* **Speaker watchdog**: the watcher also checks that the phone's own
+  speaker output exists. After a PulseAudio crash the Android audio HAL can
+  refuse to reopen its output stream (`droid-util.c: Failed to open output
+  stream: -22` in the journal); PulseAudio then comes back with inputs only,
+  every ringtone and notification sound goes to the null sink, and the volume
+  settings look perfectly normal. The watcher resets the Android card once
+  and, if that does not help, vibrates and posts a banner saying the phone
+  needs a reboot. The app shows the same warning. Nothing short of restarting
+  the HAL (root) or rebooting clears that state.
 * No root at runtime. The RPM only places files; everything else runs as the
   logged-in user.
 

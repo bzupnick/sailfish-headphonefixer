@@ -114,7 +114,7 @@ Page {
 
             TextSwitch {
                 text: qsTr("Notifications")
-                description: qsTr("Banner when a link is repaired, given up on, or music is moved to the speaker")
+                description: qsTr("Banner when a link is repaired, given up on, music is moved to the speaker, or the phone's speaker output is lost")
                 checked: notifySetting.value !== false && notifySetting.value !== "false"
                 automaticCheck: false
                 onClicked: notifySetting.value = !checked
@@ -142,6 +142,18 @@ Page {
             SectionHeader { text: qsTr("Status") }
 
             Label {
+                visible: backend.running && backend.speaker === "missing"
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: "#e53e3e"
+                font.pixelSize: Theme.fontSizeMedium
+                text: qsTr("Phone speaker output is missing. The Android audio HAL refused to reopen it, " +
+                           "so ringtones and notification sounds are silent even though the volume " +
+                           "settings look fine. Reboot the phone to get it back.")
+            }
+
+            Label {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
                 wrapMode: Text.Wrap
@@ -157,6 +169,12 @@ Page {
             DetailItem { label: qsTr("Capture link"); value: backend.capture }
             DetailItem { label: qsTr("Call link"); value: backend.handsfree }
             DetailItem { label: qsTr("Repair attempts"); value: backend.attempts }
+            DetailItem {
+                label: qsTr("Phone speaker")
+                value: backend.speaker === "ok" ? qsTr("OK")
+                     : backend.speaker === "missing" ? qsTr("Missing, reboot needed")
+                     : qsTr("Not checked")
+            }
 
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -188,7 +206,9 @@ Page {
                 text: qsTr("Some headsets set up the Bluetooth A2DP link in the wrong direction (headset to phone), " +
                            "so the phone never gets a music output and audio falls back to the speaker. " +
                            "The watcher detects that, reconnects A2DP from the phone side and selects the " +
-                           "playback profile. It never acts during a call and never touches call audio.")
+                           "playback profile. It never acts during a call and never touches call audio. " +
+                           "It also watches the phone's own speaker output, which can vanish after a " +
+                           "PulseAudio crash, and warns you when a reboot is the only way back.")
             }
 
             Item { width: 1; height: Theme.paddingLarge }
